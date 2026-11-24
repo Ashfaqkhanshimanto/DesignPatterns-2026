@@ -10,6 +10,9 @@ from fastapi import (
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+# Phase 11 - Observer Pattern
+from application.alerts.wiring import build_event_bus
+
 from application.actuators.service import (
     ActuatorNotFoundError,
     ActuatorStateService,
@@ -41,7 +44,12 @@ def get_actuator_service(
     db: Session = Depends(get_db),
 ) -> ActuatorStateService:
     repository = ActuatorStateRepository(db)
-    return ActuatorStateService(repository)
+
+    # Phase 11 - Connect state changes to the Observer EventBus.
+    return ActuatorStateService(
+        repository,
+        event_bus=build_event_bus(db),
+    )
 
 
 @router.get(

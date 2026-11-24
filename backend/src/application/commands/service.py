@@ -6,11 +6,14 @@ from sqlalchemy.orm import Session
 from application.actuators.execution_service import (
     build_actuator_port,
 )
+from application.alerts.wiring import build_event_bus
 from domain.actuators.context import ActuatorContext
 from domain.commands.invoker import (
     CommandInvoker,
     UnknownCommandError,
 )
+from domain.events.bus import EventBus
+from domain.events.events import CommandFailed
 from infrastructure.persistence.actuator_state_repository import (
     ActuatorStateRepository,
 )
@@ -37,12 +40,23 @@ def commands_allowed_for_device(
 
 
 class CommandService:
-    def __init__(self, db: Session) -> None:
+    def __init__(
+        self,
+        db: Session,
+        event_bus: EventBus | None = None,
+    ) -> None:
         self._db = db
         self._states = ActuatorStateRepository(db)
         self._logs = CommandLogRepository(db)
         self._invoker = CommandInvoker()
         self._port = build_actuator_port(db)
+
+        # Phase 11 - Observer Pattern
+        # Use the current database session for the subscribers.
+        self._event_bus = (
+            event_bus if event_bus is not None
+            else build_event_bus(db)
+        )
 
     def execute(
         self,
@@ -64,7 +78,7 @@ class CommandService:
                 f"Unknown command type: {command_type}"
             )
 
-        # Create a command, but do not execute it yet.
+        # Create the command, but do not execute it yet.
         command = self._invoker.create(
             command_type,
             device_id,
@@ -113,16 +127,33 @@ class CommandService:
         # 4. Run through the Phase 9 decorator stack.
         try:
             self._invoker.execute(command, self._port)
+
         except Exception as error:
-            # The logging decorator already records the failed
-            # execution attempt in actuator_execution_log.
-            return self._logs.add(
+            # Phase 10: Save the failed command.
+            # Phase 9 already records the failed execution attempt.
+            failure_message = str(error)
+
+            failed_log = self._logs.add(
                 command_type=command_type,
                 device_id=device_id,
                 payload=command.payload,
                 status="failed",
-                error_message=str(error),
+                error_message=failure_message,
             )
+
+            # Phase 11: Publish the failure.
+            # The subscriber saves the alert.
+            # An unassigned device keeps both IDs as None.
+            self._event_bus.publish(
+                CommandFailed(
+                    device_id=device_id,
+                    location_id=device.location_id,
+                    zone_id=device.zone_id,
+                    message=failure_message,
+                )
+            )
+
+            return failed_log
 
         # 5. Update state only after a successful apply.
         target_state = command.target_state

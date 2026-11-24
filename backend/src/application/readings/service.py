@@ -1,4 +1,8 @@
+
+from domain.events.bus import EventBus
+from domain.events.events import ReadingCreated
 from domain.sensors.reading import Reading
+
 from infrastructure.adapters.sensors.mqtt import MqttSensorAdapter
 from infrastructure.adapters.sensors.simulation import SimulationSensorAdapter
 from infrastructure.adapters.sensors.vendor_stub import VendorStubSensorAdapter
@@ -21,9 +25,11 @@ class ReadingIngest:
         self,
         device_repository: DeviceRepository,
         reading_repository: ReadingRepository,
+        event_bus: EventBus | None = None,
     ) -> None:
         self._device_repository = device_repository
         self._reading_repository = reading_repository
+        self._event_bus = event_bus
 
     def record(self, device_id) -> ReadingDto:
         device = self._device_repository.get_device(device_id)
@@ -47,6 +53,8 @@ class ReadingIngest:
 
         stored = self._reading_repository.add(reading)
 
+        self._publish_reading(stored, device)
+
         return self._to_dto(stored)
 
     def record_translated(
@@ -69,7 +77,30 @@ class ReadingIngest:
 
         stored = self._reading_repository.add(reading)
 
+        self._publish_reading(stored, device)
+
         return self._to_dto(stored)
+
+    def _publish_reading(self, reading: Reading, device) -> None:
+        # When tracking is disabled, save the reading
+        # but do not publish an event.
+        if not device.tracking_enabled:
+            return
+
+        if self._event_bus is None:
+            return
+
+        self._event_bus.publish(
+            ReadingCreated(
+                device_id=reading.device_id,
+                location_id=device.location_id,
+                zone_id=device.zone_id,
+                value=float(reading.value),
+                unit=reading.unit,
+                source=reading.source,
+                recorded_at=reading.recorded_at,
+            )
+        )
 
     @staticmethod
     def _select_adapter(default_config: dict[str, object]):

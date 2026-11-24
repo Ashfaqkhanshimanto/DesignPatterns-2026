@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from scalar_fastapi import get_scalar_api_reference
 
+from application.alerts.wiring import build_event_bus
 from application.readings.sampler import ReadingSampler
 from application.readings.service import ReadingIngest
 from infrastructure.persistence.device_repository import DeviceRepository
@@ -24,6 +25,8 @@ from interfaces.api.actuators import router as actuators_router
 
 # Phase 10 - Command Pattern
 from interfaces.api.commands import router as commands_router
+# Phase 11 - Observer Pattern
+from interfaces.api.alerts import router as alerts_router
 
 
 async def sampling_loop() -> None:
@@ -35,8 +38,9 @@ async def sampling_loop() -> None:
             reading_repository = ReadingRepository(db)
 
             reading_ingest = ReadingIngest(
-                device_repository,
-                reading_repository,
+            device_repository,
+            reading_repository,
+            event_bus=build_event_bus(db),
             )
 
             sampler = ReadingSampler(
@@ -110,6 +114,8 @@ app.include_router(actuators_router)
 
 # Phase 10 - Command Pattern
 app.include_router(commands_router)
+# Phase 11 - Observer Pattern
+app.include_router(alerts_router)
 
 
 @app.get("/")

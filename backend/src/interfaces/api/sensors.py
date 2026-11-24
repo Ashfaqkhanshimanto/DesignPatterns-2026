@@ -1,9 +1,11 @@
+
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from application.alerts.wiring import build_event_bus
 from application.readings.dto import ReadingDto
 from application.readings.service import (
     AdapterSelectionError,
@@ -98,9 +100,11 @@ def read_sensor(
     device_repository = DeviceRepository(db)
     reading_repository = ReadingRepository(db)
 
+    # Phase 11: Connect the Observer Pattern EventBus.
     service = ReadingIngest(
         device_repository,
         reading_repository,
+        event_bus=build_event_bus(db),
     )
 
     try:

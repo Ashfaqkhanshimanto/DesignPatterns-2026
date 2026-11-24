@@ -656,3 +656,58 @@ export async function fetchLocationOverview(
 
   return response.json();
 }
+
+ // ---------------------------------------------------------
+ // Phase 11 - Observer Pattern alerts
+ // ---------------------------------------------------------
+
+export type AlertDto = {
+  id: string;
+  location_id: string | null;
+  zone_id: string | null;
+  device_id: string | null;
+  severity: "info" | "warning" | "critical";
+  message: string;
+  event_type: string;
+  status: "active" | "resolved";
+  created_at: string;
+};
+
+export type AlertFilters = {
+  status?: "active" | "resolved" | "all";
+  locationId?: string;
+  zoneId?: string;
+  since?: string;
+  limit?: number;
+};
+
+export async function fetchAlerts(
+  filters: AlertFilters = {},
+): Promise<AlertDto[]> {
+  const params = new URLSearchParams();
+
+  params.set("status", filters.status ?? "active");
+  params.set("limit", String(filters.limit ?? 50));
+
+  if (filters.locationId) {
+    params.set("location_id", filters.locationId);
+  }
+
+  if (filters.zoneId) {
+    params.set("zone_id", filters.zoneId);
+  }
+
+  if (filters.since) {
+    params.set("since", filters.since);
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/alerts?${params.toString()}`,
+  );
+
+  if (!response.ok) {
+    throw new Error("Failed to fetch greenhouse alerts");
+  }
+
+  return response.json();
+}
