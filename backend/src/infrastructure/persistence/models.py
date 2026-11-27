@@ -465,4 +465,12 @@ class AlertRow(Base):
         Index("ix_alerts_location_id", "location_id"),
         Index("ix_alerts_zone_id", "zone_id"),
         Index("ix_alerts_device_id", "device_id"),
+        # Phase 12 - schema hardening for the live alert feed.
+        Index("ix_alerts_status_created_at", "status", "created_at"),
+        Index(
+            "ix_alerts_location_created_at",
+            "location_id",
+            "created_at",
+        ),
+        Index("ix_alerts_zone_created_at", "zone_id", "created_at"),
     )

@@ -16,6 +16,7 @@ class ReadingCreated:
     recorded_at: datetime
 
     event_type: ClassVar[str] = "reading.created"
+    wire_type: ClassVar[str] = "reading.created"
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,22 @@ class CommandFailed:
 
 
 @dataclass(frozen=True)
+class AlertCreated:
+    id: UUID
+    location_id: UUID | None
+    zone_id: UUID | None
+    device_id: UUID | None
+    severity: str
+    message: str
+    source_event_type: str
+    status: str
+    created_at: datetime
+
+    event_type: ClassVar[str] = "alert.created"
+    wire_type: ClassVar[str] = "alert.created"
+
+
+@dataclass(frozen=True)
 class ActuatorStateChanged:
     device_id: UUID | None
     location_id: UUID | None
@@ -46,3 +63,4 @@ class ActuatorStateChanged:
     state: str
 
     event_type: ClassVar[str] = "state.changed"
+    wire_type: ClassVar[str] = "actuator.state_changed"

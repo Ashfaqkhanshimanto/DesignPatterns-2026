@@ -8,6 +8,7 @@ from scalar_fastapi import get_scalar_api_reference
 
 from application.alerts.wiring import build_event_bus
 from application.readings.sampler import ReadingSampler
+from application.realtime.ws_subscriber import websocket_subscriber
 from application.readings.service import ReadingIngest
 from infrastructure.persistence.device_repository import DeviceRepository
 from infrastructure.persistence.reading_repository import ReadingRepository
@@ -27,6 +28,8 @@ from interfaces.api.actuators import router as actuators_router
 from interfaces.api.commands import router as commands_router
 # Phase 11 - Observer Pattern
 from interfaces.api.alerts import router as alerts_router
+# Phase 12 - WebSocket fan-out
+from interfaces.api.ws import router as ws_router
 
 
 async def sampling_loop() -> None:
@@ -64,6 +67,10 @@ async def sampling_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    websocket_subscriber.bind_loop(
+        asyncio.get_running_loop()
+    )
+
     sampler_task = asyncio.create_task(
         sampling_loop()
     )
@@ -116,6 +123,8 @@ app.include_router(actuators_router)
 app.include_router(commands_router)
 # Phase 11 - Observer Pattern
 app.include_router(alerts_router)
+# Phase 12 - WebSocket fan-out
+app.include_router(ws_router)
 
 
 @app.get("/")

@@ -5,6 +5,7 @@ from application.alerts.subscribers import (
     AlertPersistenceSubscriber,
     MoistureThresholdSubscriber,
 )
+from application.realtime.ws_subscriber import websocket_subscriber
 from domain.events.bus import EventBus
 
 
@@ -23,5 +24,8 @@ def build_event_bus(db: Session) -> EventBus:
 
     # Saves threshold, command failure, and error alerts.
     AlertPersistenceSubscriber(db, bus)
+
+    # Phase 12: forward the same events to dashboard WebSocket clients.
+    websocket_subscriber.register(bus)
 
     return bus

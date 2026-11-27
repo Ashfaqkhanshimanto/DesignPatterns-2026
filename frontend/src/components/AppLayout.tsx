@@ -1,4 +1,5 @@
 import { Link, Outlet } from "react-router-dom";
+import ConnectionStatus from "./ConnectionStatus";
 import HealthStatus from "./HealthStatus";
 
 export default function AppLayout() {
@@ -23,6 +24,7 @@ export default function AppLayout() {
               </Link>
             </nav>
 
+            <ConnectionStatus />
             <HealthStatus />
           </div>
         </div>

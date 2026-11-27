@@ -9,6 +9,10 @@ import {
   type LocationDto,
   type ZoneDto,
 } from "../../services/api";
+import {
+  subscribeRealtime,
+  subscribeRealtimeStatus,
+} from "../../services/realtime";
 
 export default function EventFeed() {
   const [alerts, setAlerts] = useState<AlertDto[]>([]);
@@ -20,6 +24,7 @@ export default function EventFeed() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [live, setLive] = useState(false);
 
   // Load greenhouse locations once.
   useEffect(() => {
@@ -62,7 +67,48 @@ export default function EventFeed() {
     };
   }, [locationId]);
 
-  // Poll the alerts API every five seconds.
+  // Track the live connection so polling can slow down when WS works.
+  useEffect(() => {
+    return subscribeRealtimeStatus((next) => {
+      setLive(next === "connected");
+    });
+  }, []);
+
+  // Apply alerts pushed by the backend without waiting for a poll.
+  useEffect(() => {
+    return subscribeRealtime((event) => {
+      if (event.type !== "alert.created") {
+        return;
+      }
+
+      const alert = event.payload as AlertDto;
+
+      if (alert.status !== "active") {
+        return;
+      }
+
+      if (locationId && alert.location_id !== locationId) {
+        return;
+      }
+
+      if (zoneId && alert.zone_id !== zoneId) {
+        return;
+      }
+
+      setAlerts((current) => {
+        if (current.some((item) => item.id === alert.id)) {
+          return current;
+        }
+
+        return [alert, ...current].slice(0, 50);
+      });
+
+      setLoading(false);
+      setError("");
+    });
+  }, [locationId, zoneId]);
+
+  // Poll as a fallback; the interval relaxes while WS is connected.
   useEffect(() => {
     let active = true;
 
@@ -93,13 +139,13 @@ export default function EventFeed() {
 
     const interval = window.setInterval(() => {
       void loadAlerts();
-    }, 5000);
+    }, live ? 30000 : 5000);
 
     return () => {
       active = false;
       window.clearInterval(interval);
     };
-  }, [locationId, zoneId]);
+  }, [locationId, zoneId, live]);
 
   function severityStyle(severity: AlertDto["severity"]) {
     if (severity === "critical") {
@@ -121,7 +167,9 @@ export default function EventFeed() {
         </h3>
 
         <p className="mt-1 text-sm text-slate-500">
-          Active alerts refresh automatically every 5 seconds.
+          {live
+            ? "Live alerts stream over WebSocket, with a slower poll as a safety net."
+            : "Alerts refresh every 5 seconds until the live connection returns."}
         </p>
       </div>
 

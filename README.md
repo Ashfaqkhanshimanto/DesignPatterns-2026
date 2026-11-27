@@ -151,18 +151,111 @@ npm run dev
 | Health API | http://localhost:8000/health |
 | Scalar API documentation | http://localhost:8000/scalar |
 | OpenAPI JSON | http://localhost:8000/openapi.json |
+| WebSocket | ws://localhost:8000/api/ws |
 
 FastAPI Swagger documentation at `/docs` is disabled because this project uses Scalar.
 
+## Realtime (WebSocket)
+
+All REST resources live under `/api/...`. The health check stays at `/health`, and Scalar stays at `/scalar`.
+
+The dashboard receives live updates from `WS /api/ws`:
+
+```text
+ws://localhost:8000/api/ws
+```
+
+Use `wss://` when the API is served over HTTPS. The frontend derives this URL from `VITE_API_BASE_URL`.
+
+Every message uses one envelope:
+
+```json
+{ "type": "reading.created", "payload": { "device_id": "...", "value": 0.45 } }
+```
+
+Message types:
+
+| Type | Payload |
+|---|---|
+| `reading.created` | `device_id`, `location_id`, `zone_id`, `value`, `unit`, `source`, `recorded_at` |
+| `actuator.state_changed` | `device_id`, `location_id`, `zone_id`, `state` |
+| `alert.created` | `id`, `location_id`, `zone_id`, `device_id`, `severity`, `message`, `event_type`, `status`, `created_at` |
+
+The WebSocket is another Observer subscriber on the same `EventBus` used in Phase 11. It only serializes events; alert rules and persistence stay in `AlertPersistenceSubscriber`. The header badge shows `Live`, `Connecting`, or `Live down`, and the event feed falls back to polling when the socket is down.
+
+### WebSocket smoke test
+
+1. Start PostgreSQL, the backend, and the frontend.
+2. Open the dashboard and check the header shows `Live`.
+3. Open the browser console on the dashboard and run:
+
+```javascript
+const ws = new WebSocket("ws://localhost:8000/api/ws");
+ws.onmessage = (event) => console.log(event.data);
+```
+
+4. In another tab or with Scalar, call `POST /api/sensors/{id}/read` for a tracked moisture sensor whose value is below its zone threshold, or `POST /api/commands` with a command that fails. The console receives `reading.created` and/or `alert.created` without a page refresh.
+
 ## Database
 
-PostgreSQL 16 runs through Docker Compose.
+PostgreSQL 16 runs through Docker Compose on host port `5434` (`5432` inside the container).
 
-For this local setup, PostgreSQL is exposed on host port `55432`.
+The backend connects to the database using the `DATABASE_URL` value from `.env`. The example value is:
 
-The backend connects to the database using the `DATABASE_URL` value from `.env`.
+```text
+postgresql+psycopg://greenhouse:greenhouse@127.0.0.1:5434/greenhouse
+```
 
-Phase 1 does not contain business tables. The database currently contains only the Alembic migration version table.
+### Migrations
+
+Run migrations from the `backend` folder:
+
+```powershell
+alembic upgrade head
+```
+
+A fresh database is built by the full migration chain, ending at `b81e4c7a9d20` (Phase 12 schema hardening). The Phase 12 revision is forward-only and adds composite indexes for the live alert feed:
+
+| Index | Columns | Supports |
+|---|---|---|
+| `ix_alerts_status_created_at` | `(status, created_at)` | default active alert feed |
+| `ix_alerts_location_created_at` | `(location_id, created_at)` | location-filtered feed |
+| `ix_alerts_zone_created_at` | `(zone_id, created_at)` | zone-filtered feed |
+
+Foreign keys keep the `ON DELETE` policies added in earlier phases:
+
+| Relationship | ON DELETE |
+|---|---|
+| `zones.location_id` → `locations` | `CASCADE` |
+| `automation_rules.location_id` → `locations` | `CASCADE` |
+| `devices.location_id` → `locations` | `SET NULL` |
+| `devices.zone_id` → `zones` | `SET NULL` |
+| `sensor_readings.device_id` → `devices` | `CASCADE` |
+| `actuator_states.device_id` → `devices` | `CASCADE` |
+| `actuator_execution_log.device_id` → `devices` | `CASCADE` |
+| `command_log.device_id` → `devices` | `CASCADE` |
+| `alerts.device_id` → `devices` | `SET NULL` |
+| `alerts.location_id` → `locations` | `SET NULL` |
+| `alerts.zone_id` → `zones` | `SET NULL` |
+
+The realtime fan-out is in-process, which matches the course's single-backend-worker setup. Running multiple API workers would need an external broker to share events between processes.
+
+### Demo seed
+
+The seed is idempotent and can be rerun safely. It creates one demo location, one zone, a moisture sensor, a water pump, and one reading.
+
+Local venv (from `backend`):
+
+```powershell
+$env:PYTHONPATH = "src"
+.\.venv\Scripts\python.exe -m infrastructure.seed
+```
+
+Docker Compose (from the repository root):
+
+```powershell
+docker compose exec backend python -m infrastructure.seed
+```
 
 ## Project Structure
 
