@@ -11,6 +11,7 @@ import {
   type LocationDto,
   type StrategyKey,
 } from "../../services/api";
+import { PanelSkeleton } from "../../components/ui/Skeleton";
 
 export default function StrategyPanel() {
   const [locations, setLocations] = useState<LocationDto[]>([]);
@@ -24,6 +25,7 @@ export default function StrategyPanel() {
     useState<AutomationEvaluationDto | null>(null);
 
   const [loading, setLoading] = useState(false);
+  const [loadingConfig, setLoadingConfig] = useState(true);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -31,11 +33,17 @@ export default function StrategyPanel() {
     fetchLocations()
       .then((data) => {
         setLocations(data);
+
         if (data.length > 0) {
           setLocationId(data[0].id);
+        } else {
+          setLoadingConfig(false);
         }
       })
-      .catch(() => setError("Could not load locations."));
+      .catch(() => {
+        setError("Could not load locations.");
+        setLoadingConfig(false);
+      });
   }, []);
 
   useEffect(() => {
@@ -48,6 +56,7 @@ export default function StrategyPanel() {
     setZoneNames({});
     setMessage("");
     setError("");
+    setLoadingConfig(true);
 
     Promise.all([
       fetchSavedStrategy(locationId),
@@ -68,6 +77,11 @@ export default function StrategyPanel() {
       .catch(() => {
         if (!cancelled) {
           setError("Could not load automation settings.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingConfig(false);
         }
       });
 
@@ -120,13 +134,15 @@ export default function StrategyPanel() {
   return (
     <div className="space-y-5">
       <div>
-        <h3 className="text-xl font-semibold">
+        <h2 className="text-2xl font-semibold text-slate-900">
           Automation Strategy
-        </h3>
-        <p className="mt-1 text-sm text-slate-500">
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">
           Choose how the greenhouse decides when irrigation is needed.
         </p>
       </div>
+
+      {loadingConfig && <PanelSkeleton rows={2} />}
 
       <div className="space-y-2">
         <label className="block text-sm font-medium">

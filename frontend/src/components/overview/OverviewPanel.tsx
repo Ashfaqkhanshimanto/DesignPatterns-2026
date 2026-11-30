@@ -7,6 +7,14 @@ import {
   type LocationDto,
   type LocationOverviewDto,
 } from "../../services/api";
+import { PanelSkeleton } from "../ui/Skeleton";
+
+function formatAge(seconds: number): string {
+  if (seconds < 5) return "just now";
+  if (seconds < 60) return `${seconds}s ago`;
+
+  return `${Math.floor(seconds / 60)}m ago`;
+}
 
 
 export default function OverviewPanel() {
@@ -17,6 +25,16 @@ export default function OverviewPanel() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, 10000);
+
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     fetchLocations()
@@ -48,6 +66,7 @@ export default function OverviewPanel() {
       .then((data) => {
         if (!cancelled) {
           setOverview(data);
+          setLastUpdated(new Date());
         }
       })
       .catch((err: unknown) => {
@@ -79,6 +98,7 @@ export default function OverviewPanel() {
     try {
       const data = await fetchLocationOverview(locationId);
       setOverview(data);
+      setLastUpdated(new Date());
     } catch (err) {
       setError(
         err instanceof Error
@@ -93,9 +113,9 @@ export default function OverviewPanel() {
   return (
     <div className="space-y-5">
       <div>
-        <h3 className="text-xl font-semibold">
+        <h2 className="text-2xl font-semibold text-slate-900">
           Greenhouse Overview
-        </h3>
+        </h2>
 
         <p className="mt-1 text-sm text-slate-500">
           Location, devices, readings and automation in one view.
@@ -129,27 +149,54 @@ export default function OverviewPanel() {
           </select>
         </div>
 
-        <button
-          type="button"
-          onClick={handleRefresh}
-          disabled={!locationId || loading}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
-        >
-          {loading ? "Loading..." : "Refresh"}
-        </button>
+        <div className="flex flex-col items-start gap-1">
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={!locationId || loading}
+            className="rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50"
+          >
+            {loading ? "Loading..." : "Refresh"}
+          </button>
+
+          {lastUpdated && (
+            <p
+              className={`text-xs ${
+                now - lastUpdated.getTime() > 60000
+                  ? "font-medium text-warn"
+                  : "text-slate-500"
+              }`}
+            >
+              Updated {formatAge(
+                Math.max(
+                  0,
+                  Math.floor((now - lastUpdated.getTime()) / 1000),
+                ),
+              )}
+              {now - lastUpdated.getTime() > 60000 && " · Stale"}
+            </p>
+          )}
+        </div>
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-red-600">
-          {error}
-        </p>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-error-soft p-3 text-sm text-error"
+        >
+          <span>{error}</span>
+
+          <button
+            type="button"
+            onClick={() => void handleRefresh()}
+            className="rounded-md border border-red-300 bg-white px-3 py-1.5 font-medium text-error hover:bg-red-100"
+          >
+            Retry
+          </button>
+        </div>
       )}
 
-      {!overview && loading && (
-        <p className="text-sm text-slate-500">
-          Loading overview...
-        </p>
-      )}
+      {!overview && loading && <PanelSkeleton rows={3} />}
 
       {overview && (
         <div className="space-y-5">

@@ -11,6 +11,8 @@ import {
   type ReadingDto,
   type SensorDto,
 } from "../../services/api";
+import Sparkline from "../../components/charts/Sparkline";
+import { PanelSkeleton } from "../../components/ui/Skeleton";
 
 
 export default function SensorList() {
@@ -32,6 +34,7 @@ export default function SensorList() {
 
   async function loadSensors() {
     try {
+      setLoading(true);
       setError(null);
 
       const [sensorData, deviceData] = await Promise.all([
@@ -50,6 +53,30 @@ export default function SensorList() {
       }
 
       setIntervals(nextIntervals);
+
+      // Populate the latest value and sparkline without blocking the list.
+      void Promise.allSettled(
+        sensorData.map(async (sensor) => {
+          const history = await fetchSensorReadings(sensor.id, 20);
+
+          return [sensor.id, history] as const;
+        }),
+      ).then((results) => {
+        const nextReadings: Record<string, ReadingDto[]> = {};
+
+        for (const result of results) {
+          if (result.status === "fulfilled") {
+            const [id, history] = result.value;
+
+            nextReadings[id] = history;
+          }
+        }
+
+        setReadings((current) => ({
+          ...current,
+          ...nextReadings,
+        }));
+      });
     } catch {
       setError("Could not load sensors");
     } finally {
@@ -209,7 +236,17 @@ export default function SensorList() {
 
 
   return (
-    <div className="mt-4 space-y-4">
+    <div className="space-y-5">
+      <div>
+        <h2 className="text-2xl font-semibold text-slate-900">
+          Sensors
+        </h2>
+
+        <p className="mt-1 text-sm text-slate-600">
+          Create sensors, take readings on demand, and tune automatic sampling.
+        </p>
+      </div>
+
       <div className="flex flex-wrap gap-3">
         <button
           type="button"
@@ -239,22 +276,28 @@ export default function SensorList() {
 
 
       {error && (
-        <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
-          {error}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          <span>{error}</span>
+
+          <button
+            type="button"
+            onClick={() => void loadSensors()}
+            className="rounded-md border border-red-300 bg-white px-3 py-1.5 font-medium text-red-700 hover:bg-red-100"
+          >
+            Retry
+          </button>
         </div>
       )}
 
 
       {loading ? (
-        <p className="text-sm text-slate-500">
-          Loading sensors...
-        </p>
+        <PanelSkeleton rows={4} />
       ) : sensors.length === 0 ? (
         <p className="text-sm text-slate-500">
           No sensors have been added yet.
         </p>
       ) : (
-        <div className="space-y-3">
+        <div className="grid gap-4 md:grid-cols-2">
           {sensors.map((sensor) => {
             const device = devices.find(
               (item) => item.id === sensor.id,
@@ -336,28 +379,31 @@ export default function SensorList() {
                 </div>
 
 
-                {latestReading && (
-                  <div className="mt-4 rounded-lg bg-white p-3">
+                <div className="mt-4 flex items-end justify-between gap-3 rounded-lg bg-white p-3">
+                  <div className="min-w-0">
                     <p className="text-xs font-semibold uppercase text-slate-500">
                       Latest reading
                     </p>
 
                     <p className="mt-1 text-lg font-semibold">
-                      {latestReading.value}{" "}
-                      {latestReading.unit}
+                      {latestReading
+                        ? `${latestReading.value} ${latestReading.unit}`
+                        : "No readings yet"}
                     </p>
 
                     <p className="text-xs text-slate-500">
-                      Source: {latestReading.source}
-                    </p>
-
-                    <p className="text-xs text-slate-500">
-                      {new Date(
-                        latestReading.recorded_at,
-                      ).toLocaleString()}
+                      {latestReading
+                        ? `${latestReading.source} · ${new Date(
+                            latestReading.recorded_at,
+                          ).toLocaleString()}`
+                        : "Press Read now to start tracking."}
                     </p>
                   </div>
-                )}
+
+                  <div className="w-24 shrink-0">
+                    <Sparkline readings={sensorReadings} />
+                  </div>
+                </div>
 
 
                 {sensorReadings.length > 0 && (
@@ -367,7 +413,7 @@ export default function SensorList() {
                     </p>
 
                     <div className="space-y-1">
-                      {sensorReadings.map(
+                      {sensorReadings.slice(0, 5).map(
                         (reading, index) => (
                           <div
                             key={`${reading.recorded_at}-${index}`}

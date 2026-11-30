@@ -478,6 +478,38 @@ export async function fetchSensorReadings(
 }
 
 
+export async function fetchSensorReadingsRange(
+  deviceId: string,
+  from: string,
+  to: string,
+  limit = 500,
+): Promise<ReadingDto[]> {
+  const params = new URLSearchParams({
+    from,
+    to,
+    limit: String(limit),
+  });
+
+  const response = await fetch(
+    `${API_BASE_URL}/api/sensors/${deviceId}/readings?${params.toString()}`,
+  );
+
+  if (!response.ok) {
+    const error = await response
+      .json()
+      .catch(() => null);
+
+    throw new Error(
+      typeof error?.detail === "string"
+        ? error.detail
+        : "Failed to fetch sensor readings",
+    );
+  }
+
+  return response.json();
+}
+
+
 // ---------------------------------------------------------
 // Phase 5 - Sampling settings
 // ---------------------------------------------------------
@@ -707,6 +739,38 @@ export async function fetchAlerts(
 
   if (!response.ok) {
     throw new Error("Failed to fetch greenhouse alerts");
+  }
+
+  return response.json();
+}
+
+
+export async function resolveAlert(
+  alertId: string,
+): Promise<AlertDto> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/alerts/${alertId}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        status: "resolved",
+      }),
+    },
+  );
+
+  if (!response.ok) {
+    const error = await response
+      .json()
+      .catch(() => null);
+
+    throw new Error(
+      typeof error?.detail === "string"
+        ? error.detail
+        : "Failed to resolve alert",
+    );
   }
 
   return response.json();

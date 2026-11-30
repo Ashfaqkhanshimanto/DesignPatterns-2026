@@ -1,8 +1,9 @@
-
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from application.alerts.dto import AlertDto
@@ -14,6 +15,10 @@ router = APIRouter(
     prefix="/api/alerts",
     tags=["alerts"],
 )
+
+
+class AlertStatusUpdate(BaseModel):
+    status: Literal["active", "resolved"]
 
 
 @router.get(
@@ -49,3 +54,27 @@ def list_alerts(
         AlertDto.model_validate(alert)
         for alert in alerts
     ]
+
+
+@router.patch(
+    "/{alert_id}",
+    response_model=AlertDto,
+)
+def update_alert(
+    alert_id: UUID,
+    request: AlertStatusUpdate,
+    db: Session = Depends(get_db),
+) -> AlertDto:
+    repository = AlertRepository(db)
+
+    alert = repository.get(alert_id)
+
+    if alert is None:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Alert {alert_id} was not found.",
+        )
+
+    updated = repository.set_status(alert, request.status)
+
+    return AlertDto.model_validate(updated)

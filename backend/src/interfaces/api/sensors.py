@@ -1,4 +1,4 @@
-
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -132,16 +132,42 @@ def read_sensor(
 @router.get(
     "/{device_id}/readings",
     response_model=list[ReadingDto],
+    summary="List sensor readings",
+    description=(
+        "Returns readings oldest-to-newest. Pass ISO-8601 `from` and `to` "
+        "timestamps to chart a historical window. When omitted, the most "
+        "recent `limit` readings are returned."
+    ),
 )
 def list_sensor_readings(
     device_id: UUID,
+    from_time: datetime | None = Query(
+        default=None,
+        alias="from",
+        description="ISO-8601 inclusive start of the reading window.",
+    ),
+    to_time: datetime | None = Query(
+        default=None,
+        alias="to",
+        description="ISO-8601 inclusive end of the reading window.",
+    ),
     limit: int = Query(
-        default=50,
+        default=500,
         ge=1,
-        le=500,
+        le=2000,
     ),
     db: Session = Depends(get_db),
 ) -> list[ReadingDto]:
+    if (
+        from_time is not None
+        and to_time is not None
+        and from_time > to_time
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="`from` must be before or equal to `to`.",
+        )
+
     device_repository = DeviceRepository(db)
 
     device = device_repository.get_device(device_id)
@@ -160,8 +186,10 @@ def list_sensor_readings(
 
     reading_repository = ReadingRepository(db)
 
-    readings = reading_repository.list_recent(
+    readings = reading_repository.list_range(
         device_id=device_id,
+        from_time=from_time,
+        to_time=to_time,
         limit=limit,
     )
 

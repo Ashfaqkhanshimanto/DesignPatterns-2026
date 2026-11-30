@@ -1,4 +1,4 @@
-
+from datetime import datetime, timezone
 from uuid import UUID
 
 from sqlalchemy import select
@@ -40,6 +40,30 @@ class AlertRepository:
         self._db.refresh(alert)
 
         return alert
+
+    def get(self, alert_id: UUID) -> AlertRow | None:
+        return self._db.get(AlertRow, alert_id)
+
+    def set_status(self, alert: AlertRow, status: str) -> AlertRow:
+        if status not in {"active", "resolved"}:
+            raise ValueError(f"Invalid alert status: {status}")
+
+        alert.status = status
+        alert.acknowledged_at = (
+            datetime.now(timezone.utc)
+            if status == "resolved"
+            else None
+        )
+
+        try:
+            self._db.commit()
+            self._db.refresh(alert)
+
+            return alert
+
+        except Exception:
+            self._db.rollback()
+            raise
 
     def list_recent(
         self,

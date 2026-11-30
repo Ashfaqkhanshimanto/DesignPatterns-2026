@@ -11,17 +11,17 @@ const styles: Record<
 > = {
   connected: {
     dot: "bg-green-500",
-    badge: "bg-green-100 text-green-700",
+    badge: "bg-ok-soft text-ok",
     label: "Live",
   },
   connecting: {
     dot: "bg-amber-500",
-    badge: "bg-amber-100 text-amber-700",
+    badge: "bg-warn-soft text-warn",
     label: "Connecting",
   },
   down: {
     dot: "bg-red-500",
-    badge: "bg-red-100 text-red-700",
+    badge: "bg-error-soft text-error",
     label: "Live down",
   },
 };

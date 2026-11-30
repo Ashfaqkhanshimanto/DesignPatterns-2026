@@ -16,6 +16,7 @@ import {
   type ZoneCreateInput,
   type ZoneDto,
 } from "../../services/api";
+import { PanelSkeleton } from "../../components/ui/Skeleton";
 
 
 const emptyZone: ZoneCreateInput = {
@@ -366,9 +367,20 @@ export default function LocationConfiguration() {
 
   if (loading) {
     return (
-      <p className="text-sm text-slate-600">
-        Loading configuration...
-      </p>
+      <section className="space-y-5">
+        <div>
+          <h2 className="text-2xl font-semibold text-slate-900">
+            Configuration
+          </h2>
+
+          <p className="mt-1 text-sm text-slate-600">
+            Create greenhouse locations, configure zones, and assign
+            devices.
+          </p>
+        </div>
+
+        <PanelSkeleton rows={3} />
+      </section>
     );
   }
 

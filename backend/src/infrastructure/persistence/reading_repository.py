@@ -46,6 +46,42 @@ class ReadingRepository:
             for row in rows
         ]
 
+    def list_range(
+        self,
+        device_id: UUID,
+        from_time: datetime | None = None,
+        to_time: datetime | None = None,
+        limit: int = 500,
+    ) -> list[Reading]:
+        """Return the newest readings in a window, ordered oldest-to-newest."""
+
+        statement = select(ReadingRow).where(
+            ReadingRow.device_id == device_id
+        )
+
+        if from_time is not None:
+            statement = statement.where(
+                ReadingRow.recorded_at >= from_time
+            )
+
+        if to_time is not None:
+            statement = statement.where(
+                ReadingRow.recorded_at <= to_time
+            )
+
+        statement = (
+            statement
+            .order_by(ReadingRow.recorded_at.desc())
+            .limit(limit)
+        )
+
+        rows = self._db.scalars(statement).all()
+
+        return [
+            self._row_to_reading(row)
+            for row in reversed(rows)
+        ]
+
     def latest(
         self,
         device_id: UUID,

@@ -155,6 +155,33 @@ npm run dev
 
 FastAPI Swagger documentation at `/docs` is disabled because this project uses Scalar.
 
+## Dashboard
+
+The dashboard at `/dashboard` is organized around monitoring and control:
+
+- A summary strip shows locations, sensors, actuators, and active alerts; the alert tile updates from the WebSocket feed.
+- A sticky section bar jumps to Sensors, Devices, Configuration, Automation, Overview, History, Controls, and Events, and highlights the section in view.
+- Most panels use loading skeletons, explicit empty copy, and retryable error states; a route error boundary catches render failures and unknown routes show a 404 page.
+- The header shows the REST health check and the WebSocket status (`Live`, `Connecting`, `Live down`); the socket reconnects with exponential backoff capped at 15 seconds.
+- History charts persisted `sensor_readings` for a moisture sensor over 1 hour, 24 hours, or 7 days.
+
+### Phase 13 checklist
+
+| Area | Result |
+|---|---|
+| Overview | Single refresh plus an "Updated ... ago" indicator that flips to Stale after 60 seconds. |
+| Sensors | Latest value and sparkline per card; responsive two-column cards from `md` upward. |
+| Automation | Saved strategy loaded from persisted config. |
+| Controls | Pump start asks for confirmation; loading and error states added. |
+| Events | Active/all filter, severity/newest sort, scrollable feed, and persistent resolve. |
+| Config | Editing an existing location is deferred (create/delete remains). |
+
+### Historical readings API
+
+`GET /api/sensors/{device_id}/readings?from=<iso>&to=<iso>&limit=500` returns readings oldest-to-newest. `from` and `to` are optional ISO-8601 timestamps. The existing `ix_sensor_readings_device_recorded_at` index covers the range query, so Phase 13 adds no migration. The chart queries this endpoint instead of generating client-side values.
+
+Alerts can be resolved with `PATCH /api/alerts/{alert_id}` and `{ "status": "resolved" }`; resolved alerts remain visible with `GET /api/alerts?status=all`.
+
 ## Realtime (WebSocket)
 
 All REST resources live under `/api/...`. The health check stays at `/health`, and Scalar stays at `/scalar`.

@@ -5,6 +5,7 @@ import {
   fetchDevices,
   type DeviceDto,
 } from "../../services/api";
+import { PanelSkeleton } from "../ui/Skeleton";
 
 type CommandType =
   | "start_pump"
@@ -147,12 +148,12 @@ export default function CommandPanel() {
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-xl font-semibold text-slate-900">
+          <h2 className="text-2xl font-semibold text-slate-900">
             Actuator Controls
-          </h3>
+          </h2>
           <p className="mt-1 text-sm text-slate-600">
-            Execute simulated commands using the
-            Phase 10 Command Pattern.
+            Execute simulated commands; each request is
+            checked against the actuator's current state.
           </p>
         </div>
 
@@ -167,7 +168,10 @@ export default function CommandPanel() {
       </div>
 
       {error && (
-        <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+        <div
+          role="alert"
+          className="rounded-lg bg-error-soft p-3 text-sm text-error"
+        >
           {error}
         </div>
       )}
@@ -179,9 +183,7 @@ export default function CommandPanel() {
       )}
 
       {loading ? (
-        <p className="text-sm text-slate-500">
-          Loading actuators...
-        </p>
+        <PanelSkeleton rows={4} />
       ) : actuators.length === 0 ? (
         <p className="text-sm text-slate-500">
           No actuators available.
@@ -214,12 +216,18 @@ export default function CommandPanel() {
                       disabled={
                         !canExecute(device, "start_pump")
                       }
-                      onClick={() =>
-                        void executeCommand(
-                          device.id,
-                          "start_pump",
-                        )
-                      }
+                      onClick={() => {
+                        const confirmed = window.confirm(
+                          `Start ${device.display_name}? This runs the water pump.`,
+                        );
+
+                        if (confirmed) {
+                          void executeCommand(
+                            device.id,
+                            "start_pump",
+                          );
+                        }
+                      }}
                       className="rounded-lg bg-green-700 px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-30"
                     >
                       Start Pump
@@ -300,11 +308,13 @@ export default function CommandPanel() {
       )}
 
       <div className="space-y-3">
-        <h3 className="text-xl font-semibold text-slate-900">
+        <h2 className="text-2xl font-semibold text-slate-900">
           Command History
-        </h3>
+        </h2>
 
-        {history.length === 0 ? (
+        {loading ? (
+          <PanelSkeleton rows={2} />
+        ) : history.length === 0 ? (
           <p className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-500">
             No commands recorded yet.
           </p>

@@ -51,9 +51,9 @@ export default function ExecutionLog() {
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-xl font-semibold text-slate-900">
+          <h2 className="text-2xl font-semibold text-slate-900">
             Actuator Execution Log
-          </h3>
+          </h2>
           <p className="mt-1 text-sm text-slate-600">
             Recent simulated actuator attempts and applied policies.
           </p>
@@ -71,7 +71,7 @@ export default function ExecutionLog() {
 
       <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-slate-700">
         <p>
-          In Phase 9, any command succeeds unless its actuator
+          A command succeeds unless its actuator
           has been in the running state for at least 30 minutes.
         </p>
         <p className="mt-2">

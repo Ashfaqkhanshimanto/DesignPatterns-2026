@@ -7,6 +7,7 @@ import {
   type DeviceDto,
 } from "../../services/api";
 
+import { PanelSkeleton } from "../../components/ui/Skeleton";
 import DeviceFamilySwitcher from "./DeviceFamilySwitcher";
 
 
@@ -122,9 +123,7 @@ export default function DeviceList() {
       )}
 
       {loading ? (
-        <p className="text-sm text-slate-600">
-          Loading devices...
-        </p>
+        <PanelSkeleton rows={4} />
       ) : devices.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-300 p-6 text-sm text-slate-600">
           No devices found for the selected family.
@@ -187,7 +186,7 @@ export default function DeviceList() {
                       {device.allowed_commands.map((command) => (
                         <span
                           key={command}
-                          title="Allowed in the current state. Command execution will be added in Phase 10."
+                          title="Allowed in the current state. Run it from Actuator Controls."
                           className="rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-xs text-blue-800"
                         >
                           {command}
@@ -202,8 +201,8 @@ export default function DeviceList() {
 
                   <p className="mt-3 text-xs text-slate-500">
                     Only commands permitted by the current
-                    state are listed. Command controls will
-                    be added in Phase 10.
+                    state are listed. Run them from Actuator
+                    Controls.
                   </p>
                 </div>
               )}
