@@ -182,6 +182,92 @@ The dashboard at `/dashboard` is organized around monitoring and control:
 
 Alerts can be resolved with `PATCH /api/alerts/{alert_id}` and `{ "status": "resolved" }`; resolved alerts remain visible with `GET /api/alerts?status=all`.
 
+## Tests, Docs, and Demo (Phase 14)
+
+Phase 14 closes the optional enrichment track with pattern-seam tests, HTTP + PostgreSQL integration tests, an empty-database migration check, an API-only demo script, and a written walkthrough.
+
+### Phase 14 checklist
+
+| Area | Result |
+|---|---|
+| Pattern-seam tests | Factory Method, Abstract Factory, Builder, Adapter, Strategy, Facade, State, Decorator, Command, and Observer covered under `backend/tests/` (unit where practical, HTTP + DB for command execution). |
+| Integration tests | `backend/tests/test_phase14_api.py` exercises location config, sensor read, strategy swap, and pump command against PostgreSQL inside a rollback transaction. |
+| Migration smoke | `backend/scripts/migration_smoke.py` creates an empty database, runs `alembic upgrade head`, prints the revision, and drops it. |
+| API scenario | `backend/scripts/demo_scenario.py` runs health, automation, start/stop pump, command history, and alert checks. |
+| Demo narrative | [`docs/demo.md`](docs/demo.md) tells one story with UI areas and module paths. |
+| Pattern notes | Ten `docs/patterns/*.md` files, each with a problem, intent, code pointers, and a "Try this extension" exercise. |
+| Frontend component tests | Not added. Phase 14 asks for one of component tests, browser E2E, or an API-only scenario; the API-only script was chosen, and the UI flows were verified manually in Phase 13. |
+
+### Run the backend tests
+
+From `backend`:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+Every integration test runs inside a transaction that is rolled back afterwards. To keep the suite isolated from development data, create a separate database and point `DATABASE_URL` at it:
+
+```powershell
+# From the repository root
+docker compose exec postgres createdb -U greenhouse greenhouse_test
+
+cd backend
+$env:DATABASE_URL = "postgresql+psycopg://greenhouse:greenhouse@127.0.0.1:5434/greenhouse_test"
+.\\.venv\\Scripts\\python.exe -m alembic upgrade head
+.\\.venv\\Scripts\\python.exe -m pytest -q
+```
+
+With `DATABASE_URL` pointed at the test database, the suite never touches development data, and each test's rows are rolled back. Drop the test database when finished:
+
+```powershell
+docker compose exec postgres dropdb -U greenhouse greenhouse_test
+```
+
+### Migration smoke test
+
+From `backend`, with the virtual environment available:
+
+```powershell
+.\\.venv\\Scripts\\python.exe scripts\\migration_smoke.py
+```
+
+Expected output ends with the current revision and a dropped temporary database:
+
+```text
+alembic upgrade head: OK
+Revision: b81e4c7a9d20
+Dropped database: greenhouse_migration_smoke_...
+```
+
+### Demo scenario and narrative
+
+With PostgreSQL, the backend, and the frontend running, seed the demo data and then run:
+
+```powershell
+cd backend
+$env:PYTHONPATH = "src"
+.\\.venv\\Scripts\\python.exe -m infrastructure.seed
+.\\.venv\\Scripts\\python.exe scripts\\demo_scenario.py
+```
+
+The script prints the HTTP status of each step and leaves the demo pump idle. Use `API_BASE_URL` to target another host. The full click path, expected results, and module pointers are in [`docs/demo.md`](docs/demo.md).
+
+### Pattern notes
+
+| Phase | Pattern | Note |
+|---|---|---|
+| 2 | Factory Method | [`docs/patterns/factory-method.md`](docs/patterns/factory-method.md) |
+| 3 | Abstract Factory | [`docs/patterns/abstract-factory.md`](docs/patterns/abstract-factory.md) |
+| 4 | Builder | [`docs/patterns/builder.md`](docs/patterns/builder.md) |
+| 5 | Adapter | [`docs/patterns/adapter.md`](docs/patterns/adapter.md) |
+| 6 | Strategy | [`docs/patterns/strategy.md`](docs/patterns/strategy.md) |
+| 7 | Facade | [`docs/patterns/facade.md`](docs/patterns/facade.md) |
+| 8 | State | [`docs/patterns/state.md`](docs/patterns/state.md) |
+| 9 | Decorator | [`docs/patterns/decorator.md`](docs/patterns/decorator.md) |
+| 10 | Command | [`docs/patterns/command.md`](docs/patterns/command.md) |
+| 11 | Observer | [`docs/patterns/observer.md`](docs/patterns/observer.md) |
+
 ## Realtime (WebSocket)
 
 All REST resources live under `/api/...`. The health check stays at `/health`, and Scalar stays at `/scalar`.
@@ -290,6 +376,10 @@ docker compose exec backend python -m infrastructure.seed
 DesignPatterns-2026/
 ├── backend/
 │   ├── alembic/
+│   ├── scripts/
+│   │   ├── demo_scenario.py
+│   │   └── migration_smoke.py
+│   ├── tests/
 │   └── src/
 │       ├── domain/
 │       ├── application/
@@ -298,6 +388,8 @@ DesignPatterns-2026/
 ├── frontend/
 │   └── src/
 ├── docs/
+│   ├── demo.md
+│   ├── patterns/
 │   └── phases/
 ├── .env.example
 ├── .gitignore

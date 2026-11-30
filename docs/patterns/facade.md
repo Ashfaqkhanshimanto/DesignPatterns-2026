@@ -1,6 +1,17 @@
 
 # Facade Pattern — Phase 7
 
+## Problem
+
+The dashboard needs location details, zones, assigned devices, latest readings,
+the saved strategy, and a recommendation. Without a facade the frontend would
+have to call several endpoints and combine them itself.
+
+## Intent
+
+Expose one stable overview operation that hides the collaboration between the
+location, device, reading, and automation services from the UI.
+
 ## What is the Facade Pattern?
 
 The Facade Pattern provides one simple interface for working with several parts of an application.
@@ -123,3 +134,16 @@ The tests check:
 3. Zones, assigned devices, latest readings and automation recommendations are returned correctly.
 
 All three integration tests passed.
+
+## Try this extension
+
+Add the number of active alerts to the overview response.
+
+1. Add an `active_alert_count` field to the overview DTO in
+   `backend/src/application/overview/dto.py`.
+2. Query the count in `backend/src/infrastructure/persistence/overview_repository.py`.
+3. Populate it in `LocationOverviewFacade.get_overview()`.
+4. Surface it in `frontend/src/components/overview/OverviewPanel.tsx`.
+5. Extend `backend/tests/test_overview.py`.
+
+The API route and the frontend's data source stay the same: one overview call.

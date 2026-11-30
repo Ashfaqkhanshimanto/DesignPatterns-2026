@@ -1,6 +1,17 @@
 
 # State Pattern — Phase 8
 
+## Problem
+
+A water pump cannot go directly from running to maintenance, and a command that
+is legal in one state may be illegal in another. Scattering those checks across
+API handlers makes the rules inconsistent and hard to test.
+
+## Intent
+
+Put lifecycle states, legal transitions, and allowed commands in one domain
+module, and let a context object apply the rules before anything is persisted.
+
 ## What is the State Pattern?
 
 The State Pattern helps an object behave differently depending on its current state.
@@ -184,3 +195,18 @@ The API and frontend do not need to decide which transitions are legal.
 The application can show the current state, reject illegal transitions, and keep the state saved after restarting the backend.
 
 Phase 10 can reuse these allowed commands and state guards.
+
+## Try this extension
+
+Add a `maintenance` timeout policy.
+
+1. Add a transition such as `maintenance → idle` after a configured duration,
+   or a new `paused` state in `backend/src/domain/actuators/state.py`.
+2. Extend the transition table and `allowed_commands()`.
+3. Add the command that performs the transition in
+   `backend/src/domain/commands/`.
+4. Add unit tests in `backend/tests/test_actuator_state.py` for a legal and an
+   illegal path.
+
+Because the API already delegates to `ActuatorContext.change_state()`, no
+router change is needed.

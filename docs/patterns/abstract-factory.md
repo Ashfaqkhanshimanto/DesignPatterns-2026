@@ -1,495 +1,90 @@
-# Abstract Factory Pattern
+# Abstract Factory Pattern — Phase 3
 
 ## Problem
 
-In this smart greenhouse project we need different groups of devices depending on the environment.
+A greenhouse can run in different environments. In simulation mode the devices
+should use simulated protocols and settings; on the edge they should use
+hardware-oriented settings such as Modbus, I²C, or GPIO.
 
-For example, in simulation mode we do not use real hardware, so the devices should have simulation based settings.
+Creating sensors and actuators one by one makes it easy to mix families: a
+simulation sensor could end up next to an edge pump. We want one matching set
+of devices for the selected environment.
 
-For the edge environment the devices should have hardware related settings such as modbus, i2c or gpio.
+## Intent
 
-The problem is that we do not want to create random sensors and actuators separately. We want one matching device family where all the devices belong to the same environment.
+Provide one factory interface that creates a complete, compatible device
+family. The client chooses `simulation` or `edge` and receives four devices
+that all belong to that family, without knowing how each device is configured.
 
-## Solution
+## Where the pattern is used
 
-To solve this I used the Abstract Factory pattern.
+| Part | Module |
+|---|---|
+| Abstract factory and concrete factories | `backend/src/domain/devices/family_factory.py` |
+| Device entity | `backend/src/domain/devices/entity.py` |
+| Application service | `backend/src/application/devices/family_service.py` |
+| HTTP endpoints | `backend/src/interfaces/api/devices.py` (`POST /api/devices/provision`, `GET /api/devices`) |
+| Database | `backend/src/infrastructure/persistence/device_repository.py` |
+| UI family switcher | `frontend/src/features/devices/DeviceFamilySwitcher.tsx` |
+| UI device list | `frontend/src/features/devices/DeviceList.tsx` |
+| Unit tests | `backend/tests/test_device_family_factory.py` |
 
-The factory creates a complete set of devices for one selected family.
+## The two families
 
-At the moment the project has two families:
-
-- `simulation`
-- `edge`
-
-Each family creates four devices:
+Both factories create the same four product types:
 
 - moisture sensor
 - light sensor
 - water pump
 - grow light
 
-So instead of creating these devices one by one from different places, the family factory creates the complete set together.
+The difference is their configuration:
 
-## Where the pattern is used
+| Product | Simulation | Edge |
+|---|---|---|
+| Moisture sensor | `protocol = simulation` | `protocol = modbus` |
+| Light sensor | `protocol = simulation` | `protocol = i2c` |
+| Water pump | `protocol = simulation` | `protocol = gpio` |
+| Grow light | `protocol = simulation` | `protocol = gpio` |
 
-The main Abstract Factory file is:
+The edge values are example hardware settings. The project does not control
+real GPIO devices yet.
 
-`backend/src/domain/devices/family_factory.py`
+## Factory Method and Abstract Factory together
 
-The abstract factory is:
+Phase 2 introduced Factory Method creators such as `MoistureSensorCreator` and
+`LightSensorCreator`. They decide how one sensor type is built.
 
-`DeviceFamilyFactory`
+Phase 3 does not replace them. `SimulationDeviceFamilyFactory` and
+`EdgeDeviceFamilyFactory` use the Phase 2 creators for the sensor products and
+add the actuator products, so the family factory composes the smaller factories
+rather than duplicating their defaults.
 
-The concrete factories are:
+In short:
 
-`SimulationDeviceFamilyFactory`
+- Factory Method creates one kind of product.
+- Abstract Factory creates a family of related products.
 
-and:
+## Database and API
 
-`EdgeDeviceFamilyFactory`
+The existing `devices` table is reused. Phase 3 adds the `device_family`
+column; existing sensors were migrated to `simulation`.
 
-Each factory has its own family key and implements:
+`POST /api/devices/provision?family=simulation` creates and saves the complete
+family. `GET /api/devices?family=edge` lists only devices from that family.
+The response DTO is separate from the domain entity so the domain layer does
+not depend on FastAPI or Pydantic.
 
-`create_device_set()`
+## Try this extension
 
-This method returns the complete list of devices for that family.
+Add an `industrial` family.
 
-## Simulation family
+1. Create `IndustrialDeviceFamilyFactory` in
+   `backend/src/domain/devices/family_factory.py`.
+2. Return the same four product types with industrial protocols and settings.
+3. Register the factory under the `industrial` key.
+4. Add a test in `backend/tests/test_device_family_factory.py` asserting four
+   devices and a protocol set that differs from `simulation`.
+5. Add `industrial` to the frontend family selector.
 
-The simulation factory creates devices with:
-
-`device_family = simulation`
-
-The devices use simulation related configuration.
-
-For example:
-
-`protocol = simulation`
-
-This is useful when developing or testing the application without using real greenhouse hardware.
-
-## Edge family
-
-The edge factory creates devices with:
-
-`device_family = edge`
-
-The edge configuration is different from simulation.
-
-For example:
-
-- moisture sensor uses `modbus`
-- light sensor uses `i2c`
-- water pump uses `gpio`
-- grow light uses `gpio`
-
-These are currently example hardware settings. The project is not controlling real GPIO devices yet.
-
-## Abstract Factory and Factory Method
-
-Phase 2 used the Factory Method pattern.
-
-In Phase 2 the project had creators such as:
-
-`MoistureSensorCreator`
-
-and:
-
-`LightSensorCreator`
-
-These creators are responsible for creating one sensor type with the correct default settings.
-
-I did not remove these creators in Phase 3.
-
-The Abstract Factory uses the Phase 2 creators when it creates the sensor part of a device family.
-
-So the difference is:
-
-Factory Method creates one type of product.
-
-Abstract Factory creates a group of related products that belong together.
-
-In this project the related products are sensors and actuators from the same device family.
-
-## Device domain model
-
-The unified Device entity is located in:
-
-`backend/src/domain/devices/entity.py`
-
-It contains:
-
-- `id`
-- `device_type`
-- `role`
-- `device_family`
-- `display_name`
-- `default_config`
-
-The `role` tells whether the device is a sensor or actuator.
-
-The `device_family` tells whether it belongs to simulation or edge.
-
-## Why Device and DTO are separate
-
-The domain `Device` is not directly used as the HTTP response model.
-
-For the API I created a separate DTO in:
-
-`backend/src/application/devices/dto.py`
-
-The mapper is in:
-
-`backend/src/application/devices/mappers.py`
-
-I kept them separate because the domain layer should not depend on FastAPI or Pydantic.
-
-The domain Device represents the actual application concept.
-
-The DTO represents the data that is sent through the API.
-
-This also keeps the different layers more separated.
-
-## Database and repository
-
-I reused the existing `devices` table from Phase 2.
-
-I did not create another devices table.
-
-I added the new:
-
-`device_family`
-
-column.
-
-Existing Phase 2 sensors automatically got:
-
-`simulation`
-
-as their family.
-
-The repository can now:
-
-- save one device
-- save multiple devices
-- list devices
-- filter by family
-- filter by role
-
-The old sensor repository methods are also still working.
-
-## API
-
-The devices API has:
-
-`GET /api/devices`
-
-This endpoint can use optional filters such as:
-
-`family`
-
-and:
-
-`role`
-
-The provisioning endpoint is:
-
-`POST /api/devices/provision`
-
-It uses the selected family.
-
-For example:
-
-`family=simulation`
-
-or:
-
-`family=edge`
-
-When a family is provisioned, four devices are created and saved to PostgreSQL.
-
-## Frontend
-
-I added a Devices section to the dashboard.
-
-The user can switch between:
-
-- Simulation
-- Edge
-
-The user can also provision the selected family.
-
-The dashboard shows:
-
-- device name
-- device type
-- sensor or actuator role
-- device family
-- configuration values
-
-When the selected family changes, the frontend loads only devices from that family.
-
-The provisioned devices are saved in PostgreSQL, so they are still available after refreshing the page.
-
-## Adding another family later
-
-Another family can be added later without changing the whole system.
-
-For example, we could add:
-
-`industrial`
-
-Then we could create:
-
-`IndustrialDeviceFamilyFactory`
-
-It could create the same types of sensors and actuators but with different industrial protocols and configuration.
-
-# Abstract Factory Pattern
-
-## Problem
-
-In this smart greenhouse project we need different groups of devices depending on the environment.
-
-For example, in simulation mode we do not use real hardware, so the devices should have simulation based settings.
-
-For the edge environment the devices should have hardware related settings such as modbus, i2c or gpio.
-
-The problem is that we do not want to create random sensors and actuators separately. We want one matching device family where all the devices belong to the same environment.
-
-## Solution
-
-To solve this I used the Abstract Factory pattern.
-
-The factory creates a complete set of devices for one selected family.
-
-At the moment the project has two families:
-
-- `simulation`
-- `edge`
-
-Each family creates four devices:
-
-- moisture sensor
-- light sensor
-- water pump
-- grow light
-
-So instead of creating these devices one by one from different places, the family factory creates the complete set together.
-
-## Where the pattern is used
-
-The main Abstract Factory file is:
-
-`backend/src/domain/devices/family_factory.py`
-
-The abstract factory is:
-
-`DeviceFamilyFactory`
-
-The concrete factories are:
-
-`SimulationDeviceFamilyFactory`
-
-and:
-
-`EdgeDeviceFamilyFactory`
-
-Each factory has its own family key and implements:
-
-`create_device_set()`
-
-This method returns the complete list of devices for that family.
-
-## Simulation family
-
-The simulation factory creates devices with:
-
-`device_family = simulation`
-
-The devices use simulation related configuration.
-
-For example:
-
-`protocol = simulation`
-
-This is useful when developing or testing the application without using real greenhouse hardware.
-
-## Edge family
-
-The edge factory creates devices with:
-
-`device_family = edge`
-
-The edge configuration is different from simulation.
-
-For example:
-
-- moisture sensor uses `modbus`
-- light sensor uses `i2c`
-- water pump uses `gpio`
-- grow light uses `gpio`
-
-These are currently example hardware settings. The project is not controlling real GPIO devices yet.
-
-## Abstract Factory and Factory Method
-
-Phase 2 used the Factory Method pattern.
-
-In Phase 2 the project had creators such as:
-
-`MoistureSensorCreator`
-
-and:
-
-`LightSensorCreator`
-
-These creators are responsible for creating one sensor type with the correct default settings.
-
-I did not remove these creators in Phase 3.
-
-The Abstract Factory uses the Phase 2 creators when it creates the sensor part of a device family.
-
-So the difference is:
-
-Factory Method creates one type of product.
-
-Abstract Factory creates a group of related products that belong together.
-
-In this project the related products are sensors and actuators from the same device family.
-
-## Device domain model
-
-The unified Device entity is located in:
-
-`backend/src/domain/devices/entity.py`
-
-It contains:
-
-- `id`
-- `device_type`
-- `role`
-- `device_family`
-- `display_name`
-- `default_config`
-
-The `role` tells whether the device is a sensor or actuator.
-
-The `device_family` tells whether it belongs to simulation or edge.
-
-## Why Device and DTO are separate
-
-The domain `Device` is not directly used as the HTTP response model.
-
-For the API I created a separate DTO in:
-
-`backend/src/application/devices/dto.py`
-
-The mapper is in:
-
-`backend/src/application/devices/mappers.py`
-
-I kept them separate because the domain layer should not depend on FastAPI or Pydantic.
-
-The domain Device represents the actual application concept.
-
-The DTO represents the data that is sent through the API.
-
-This also keeps the different layers more separated.
-
-## Database and repository
-
-I reused the existing `devices` table from Phase 2.
-
-I did not create another devices table.
-
-I added the new:
-
-`device_family`
-
-column.
-
-Existing Phase 2 sensors automatically got:
-
-`simulation`
-
-as their family.
-
-The repository can now:
-
-- save one device
-- save multiple devices
-- list devices
-- filter by family
-- filter by role
-
-The old sensor repository methods are also still working.
-
-## API
-
-The devices API has:
-
-`GET /api/devices`
-
-This endpoint can use optional filters such as:
-
-`family`
-
-and:
-
-`role`
-
-The provisioning endpoint is:
-
-`POST /api/devices/provision`
-
-It uses the selected family.
-
-For example:
-
-`family=simulation`
-
-or:
-
-`family=edge`
-
-When a family is provisioned, four devices are created and saved to PostgreSQL.
-
-## Frontend
-
-I added a Devices section to the dashboard.
-
-The user can switch between:
-
-- Simulation
-- Edge
-
-The user can also provision the selected family.
-
-The dashboard shows:
-
-- device name
-- device type
-- sensor or actuator role
-- device family
-- configuration values
-
-When the selected family changes, the frontend loads only devices from that family.
-
-The provisioned devices are saved in PostgreSQL, so they are still available after refreshing the page.
-
-## Adding another family later
-
-Another family can be added later without changing the whole system.
-
-For example, we could add:
-
-`industrial`
-
-Then we could create:
-
-`IndustrialDeviceFamilyFactory`
-
-It could create the same types of sensors and actuators but with different industrial protocols and configuration.
-
-After that the new factory could be added to the factory registry.
+The API, repository, and database schema do not change.

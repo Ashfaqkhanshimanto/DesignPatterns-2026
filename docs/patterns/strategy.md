@@ -9,6 +9,11 @@ For example, one greenhouse may only need watering when the moisture drops below
 
 If I put all these conditions directly inside the API, the code will become difficult to maintain when I add more automation rules.
 
+## Intent
+
+Keep the irrigation decision behind one `decide(context)` interface so a
+location can switch algorithms without changing the application service or API.
+
 ## Solution
 
 I used the Strategy design pattern to solve this problem.
@@ -86,7 +91,7 @@ It also handles cases where a sensor has no stored readings or has an unsupporte
 
 The application does not use another zone's sensor reading.
 
-## How I can add a third strategy
+## Try this extension
 
 For example, I could add BalancedMoistureStrategy.
 

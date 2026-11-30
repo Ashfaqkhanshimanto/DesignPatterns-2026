@@ -1,6 +1,19 @@
 
 # Phase 10 - Command Pattern
 
+## Problem
+
+The dashboard needs to start and stop pumps and change light levels. If the HTTP
+router called the actuator adapter directly, it would also have to select the
+operation, check actuator state, apply decorators, and write history. Every new
+action would enlarge the router.
+
+## Intent
+
+Turn each actuator action into an object with a shared `execute(port)` method,
+and let an invoker select and run it while the application service owns state
+checks and logging.
+
 ## What is the Command Pattern?
 
 The Command Pattern turns an action into its own object.
@@ -229,3 +242,17 @@ The invoker can execute different commands using the same interface.
 The application also checks actuator states and saves command history, making the system safer and easier to understand.
 
 In Phase 11, the Observer Pattern can use command results to publish events.
+
+## Try this extension
+
+Add an `OpenValveCommand` for a water valve actuator.
+
+1. Implement the command in `backend/src/domain/commands/` with the target
+   state and payload it needs.
+2. Register it in `CommandInvoker`'s registry.
+3. Allow the command in the relevant state(s) through the existing State rules.
+4. Add an entry to the frontend command controls and command history labels.
+5. Add a rejection test and a success test in
+   `backend/tests/test_commands_integration.py`.
+
+`CommandService`, `command_log`, and the API request shape stay the same.

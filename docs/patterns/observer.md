@@ -1,6 +1,19 @@
 
 # Phase 11 - Observer Pattern
 
+## Problem
+
+A low moisture reading should create an alert, a failed command should create a
+different alert, and a WebSocket client should see both. Putting those reactions
+inside `ReadingIngest` and `CommandService` would couple sensor and command code
+to every consumer and make new reactions risky.
+
+## Intent
+
+Publish facts as domain events and let subscribers react independently. The
+publisher does not know which alert rules, persistence, or realtime delivery are
+attached.
+
 ## What is the Observer Pattern?
 
 The Observer Pattern allows different parts of an application to react when something happens.
@@ -57,7 +70,11 @@ The main files are:
 
 - `backend/src/interfaces/api/alerts.py`
 
-  Provides the GET /api/alerts endpoint.
+  Provides GET and PATCH /api/alerts for the feed and the Resolve action.
+
+- `backend/src/application/realtime/ws_subscriber.py`
+
+  Subscribes to the same event bus and serializes events for WebSocket clients.
 
 - `frontend/src/components/alerts/EventFeed.tsx`
 
@@ -65,7 +82,7 @@ The main files are:
 
 - `frontend/src/services/realtime.ts`
 
-  Contains the realtime interface stub for Phase 12.
+  Opens the WebSocket and forwards typed events to the dashboard.
 
 ## Main participants
 
@@ -128,7 +145,8 @@ When the event is published, EventBus calls the registered handlers in subscript
 
 The bus works inside the backend process.
 
-Phase 11 does not use WebSockets for event delivery.
+Phase 12 adds a WebSocket subscriber to the same bus, so the browser receives
+the events without a second event system.
 
 ## Alerts database
 
@@ -201,23 +219,26 @@ The endpoint is also included in Scalar documentation.
 
 The dashboard has a Greenhouse Events section.
 
-It fetches saved alerts from GET /api/alerts every five seconds.
+It loads saved alerts from GET /api/alerts and refreshes them from the
+WebSocket feed; polling remains the fallback while the socket is down.
 
-Users can filter alerts by location and zone.
+Users can filter the feed by status and sort it by newest or severity.
 
 The feed displays alert severity, message, event type and timestamp.
 
 Because alerts are stored in PostgreSQL, they remain available after refreshing the dashboard.
 
-## Phase 12 preparation
+## Realtime delivery (Phase 12)
 
-I created frontend/src/services/realtime.ts.
+The WebSocket endpoint is another Observer subscriber on the same EventBus.
 
-It defines RealtimeEvent and subscribeRealtime.
+`backend/src/interfaces/api/ws.py` accepts the connection and
+`backend/src/application/realtime/ws_subscriber.py` broadcasts the serialized
+envelope to connected browsers.
 
-For now, subscribeRealtime is only a stub and does not open a WebSocket.
-
-Phase 12 will add WebSocket delivery.
+The frontend `frontend/src/services/realtime.ts` derives the socket URL from
+`VITE_API_BASE_URL`, reconnects with backoff, and the event feed falls back to
+polling while the socket is down.
 
 ## Testing
 
@@ -246,3 +267,19 @@ Sensors, commands and state changes can publish events without knowing which sub
 The subscribers handle moisture checks and alert storage separately.
 
 This also prepares the application for adding realtime dashboard updates in Phase 12.
+
+## Try this extension
+
+Add a `DeviceOffline` event and a subscriber that creates a critical alert.
+
+1. Define `DeviceOffline` in `backend/src/domain/events/events.py`.
+2. Publish it from the sampler when a tracked sensor has missed several
+   intervals.
+3. Register a subscriber in `backend/src/application/alerts/wiring.py` that
+   saves an alert through `AlertRepository`.
+4. Add the event type to the WebSocket serializer and the frontend event
+   union.
+5. Test the subscriber in `backend/tests/test_observer_integration.py`.
+
+`ReadingIngest` and `CommandService` do not change, because the new behavior is
+another subscriber rather than another branch in the publishers.

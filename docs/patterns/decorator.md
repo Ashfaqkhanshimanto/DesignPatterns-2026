@@ -1,6 +1,19 @@
 
 # Phase 9 - Decorator Pattern
 
+## Problem
+
+Every actuator command needs logging, and a pump should not keep running for
+longer than the allowed limit. Adding those concerns directly to the simulation
+adapter would mix hardware behavior with policy behavior and make each new rule
+a change to the adapter.
+
+## Intent
+
+Wrap the actuator port with small objects that implement the same interface, so
+logging and runtime policies can be composed and changed without touching the
+inner adapter.
+
 ## What is the Decorator Pattern?
 
 The Decorator Pattern lets us add extra functionality around an existing object without changing its original code.
@@ -182,3 +195,21 @@ The decorators share the same interface, so the application can use them as one 
 The execution history is saved in PostgreSQL and displayed on the dashboard.
 
 In Phase 10, the Command Pattern will use this decorated actuator port.
+
+## Try this extension
+
+Add a cooldown policy that rejects commands sent too soon after the previous
+one.
+
+1. Create `CooldownActuatorDecorator` in
+   `backend/src/infrastructure/adapters/actuators/` and implement
+   `ActuatorPort.apply()`.
+2. Read the last execution or state timestamp from the injected session.
+3. Raise a domain error with a clear message when the cooldown is active;
+   otherwise delegate to the wrapped port.
+4. Wrap the existing chain in
+   `backend/src/application/actuators/execution_service.py`.
+5. Unit-test both the blocked and allowed paths in
+   `backend/tests/test_actuator_decorators.py`.
+
+No API, command, or database change is required.

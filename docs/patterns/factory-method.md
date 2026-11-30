@@ -8,6 +8,12 @@ Each sensor type has different default settings. For example the moisture sensor
 
 If every part of the application created these sensors directly then the creation logic would be repeated in different places. Adding another sensor type later would also require changing many parts of the application.
 
+## Intent
+
+Let each concrete creator decide which sensor type to instantiate and how to
+configure it, while callers depend only on the shared `SensorCreator`
+interface.
+
 ## Solution
 
 Factory Method is used to keep sensor creation in one clear structure.
@@ -60,7 +66,7 @@ The API and other callers do not need to create specific sensor types directly.
 
 If another sensor type is added later we can create another creator and register it without putting sensor construction code inside the API routes.
 
-## Small extension exercise
+## Try this extension
 
 A temperature sensor could be added by creating a TemperatureSensorCreator.
 

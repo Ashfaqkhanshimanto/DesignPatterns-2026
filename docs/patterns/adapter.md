@@ -1,5 +1,16 @@
 # Adapter Pattern – Smart Greenhouse
 
+## Problem
+
+Simulation, vendor-stub, and MQTT sensors deliver values in different shapes.
+The rest of the greenhouse should not contain a branch for every vendor format
+or store protocol-specific payloads.
+
+## Intent
+
+Convert each external sensor input into the same `Reading` domain object before
+the application or database sees it.
+
 ## What is the Adapter pattern?
 
 The Adapter pattern allows the application to work with different external systems through one common interface.
@@ -213,3 +224,17 @@ In this greenhouse application, Adapter gives different sensor sources a common 
 Simulation, vendor, and MQTT data may start in different formats, but they are converted into the same `Reading` model before the application works with them.
 
 This keeps hardware and integration details outside the main application logic and makes it easier to add more sensor types later.
+
+## Try this extension
+
+Add an HTTP JSON sensor adapter.
+
+1. Create `HttpJsonSensorAdapter` under
+   `backend/src/infrastructure/adapters/sensors/`.
+2. Translate the vendor's JSON fields into a `Reading` with a timezone-aware
+   timestamp, and set `source` to the vendor name.
+3. Register the new protocol in the adapter selection used by
+   `ReadingIngest`.
+4. Add a translation test beside `backend/tests/test_sensor_adapters.py`.
+
+The application service, repository, and API do not change.
